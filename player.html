@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signage Player | NeurixOne</title>
+<link rel="icon" href="docs/icon.svg" type="image/svg+xml">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  #frame { position: absolute; left: 50%; top: 50%; transform-origin: center; background: #000; overflow: hidden; }
+  .slide { position: absolute; inset: 0; opacity: 0; transition: opacity 0.8s ease; }
+  .slide.cut { transition: none; }
+  .slide.on { opacity: 1; }
+  .slide img, .slide video { width: 100%; height: 100%; display: block; }
+  .slide iframe { width: 100%; height: 100%; border: 0; display: block; background: #fff; }
+  .fit-cover img, .fit-cover video { object-fit: cover; }
+  .fit-contain img, .fit-contain video { object-fit: contain; }
+  #message { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: #e8ebf0; font: 600 28px/1.4 system-ui, sans-serif; text-align: center; padding: 40px; cursor: default; background: #111; }
+  #message a { color: #6cc0ff; font-size: 20px; }
+  #message small { color: #8a93a1; font-weight: 400; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="frame"></div>
+<div id="message"></div>
+<script type="module">
+  import { fromLocation, isActive } from "./playlist.mjs";
+
+  const frame = document.getElementById("frame");
+  const message = document.getElementById("message");
+  let playlist;
+  let index = -1;
+  let timer;
+  let current;
+
+  function showMessage(html) {
+    message.innerHTML = html;
+    message.style.display = "flex";
+  }
+
+  function layout() {
+    const rotated = playlist && (playlist.rotate === 90 || playlist.rotate === 270);
+    const w = rotated ? innerHeight : innerWidth;
+    const h = rotated ? innerWidth : innerHeight;
+    frame.style.width = `${w}px`;
+    frame.style.height = `${h}px`;
+    frame.style.transform = `translate(-50%, -50%) rotate(${playlist ? playlist.rotate : 0}deg)`;
+  }
+
+  function nextIndex() {
+    const items = playlist.items;
+    for (let step = 1; step <= items.length; step++) {
+      const i = (index + step) % items.length;
+      if (isActive(items[i])) return i;
+    }
+    return -1;
+  }
+
+  function build(item) {
+    const slide = document.createElement("div");
+    slide.className = `slide fit-${item.fit}${playlist.transition === "cut" ? " cut" : ""}`;
+    let media;
+    if (item.type === "image") {
+      media = new Image();
+      media.decoding = "async";
+      media.src = item.url;
+      media.alt = "";
+    } else if (item.type === "video") {
+      media = document.createElement("video");
+      Object.assign(media, { src: item.url, muted: true, playsInline: true, preload: "auto" });
+      media.setAttribute("muted", "");
+    } else {
+      media = document.createElement("iframe");
+      media.src = item.url;
+      media.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
+      media.setAttribute("referrerpolicy", "no-referrer");
+    }
+    slide.append(media);
+    return { slide, media, item };
+  }
+
+  function advance() {
+    clearTimeout(timer);
+    const i = nextIndex();
+    if (i < 0) {
+      if (current) { current.slide.remove(); current = null; }
+      timer = setTimeout(advance, 30000);
+      return;
+    }
+    index = i;
+    const next = build(playlist.items[i]);
+    frame.append(next.slide);
+    const reveal = () => {
+      requestAnimationFrame(() => next.slide.classList.add("on"));
+      const previous = current;
+      current = next;
+      if (previous) setTimeout(() => previous.slide.remove(), 900);
+    };
+    if (next.item.type === "video") {
+      let started = false;
+      const start = () => { if (started) return; started = true; reveal(); next.media.play().catch(() => {}); };
+      next.media.addEventListener("canplay", start, { once: true });
+      next.media.addEventListener("ended", advance, { once: true });
+      next.media.addEventListener("error", () => { next.slide.remove(); advance(); }, { once: true });
+      // Fallback limit for long or stuck videos.
+      timer = setTimeout(advance, Math.max(next.item.duration, 30) * 1000 * 20);
+    } else {
+      if (next.item.type === "image") {
+        next.media.onerror = () => { next.slide.remove(); timer = setTimeout(advance, 100); };
+        next.media.decode().then(reveal, reveal);
+      } else {
+        reveal();
+      }
+      timer = setTimeout(advance, next.item.duration * 1000);
+    }
+  }
+
+  async function keepAwake() {
+    try { await navigator.wakeLock?.request("screen"); } catch { /* not supported */ }
+  }
+
+  try {
+    playlist = await fromLocation();
+  } catch (err) {
+    showMessage(`Could not read this playlist.<small>${String(err.message).replace(/[<>&]/g, "")}</small>`);
+  }
+
+  if (playlist && playlist.items.length) {
+    document.title = `${playlist.name} | Signage Player`;
+    layout();
+    addEventListener("resize", layout);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && keepAwake());
+    document.addEventListener("click", () => document.documentElement.requestFullscreen?.().catch(() => {}));
+    keepAwake();
+    advance();
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  } else if (playlist) {
+    showMessage(`This playlist has no items yet.<a href="editor.html">Open the editor</a>`);
+  } else if (!message.innerHTML) {
+    showMessage(`No playlist in this link.<a href="editor.html">Create a playlist</a>`);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playlist editor | Signage Player | NeurixOne</title>
+<link rel="icon" href="docs/icon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: dark; --bg: #111; --panel: #171a1f; --line: #262b33; --text: #e8ebf0; --muted: #8a93a1; --blue: #0088fc; --red: #e5484d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 32px 24px 64px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+  header h1 { font-size: 26px; margin: 0; }
+  header a { color: var(--muted); text-decoration: none; font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 14px; }
+  .grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; }
+  label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+  input, select { background: #0f1114; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 9px 10px; font: inherit; text-transform: none; letter-spacing: 0; }
+  button { padding: 9px 14px; border-radius: 6px; border: 1px solid var(--line); background: #222831; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: #2b323d; }
+  .primary { background: var(--blue); border-color: var(--blue); }
+  .primary:hover { background: #1a95ff; }
+  .danger { background: #3a1f24; border-color: #6b2a33; color: #ffb4bd; }
+  .danger:hover { background: var(--red); color: #fff; }
+  .items { display: flex; flex-direction: column; gap: 10px; }
+  .item { display: grid; grid-template-columns: 96px 1fr auto; gap: 14px; align-items: start; background: #13161a; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .thumb { width: 96px; aspect-ratio: 16 / 9; background: #0b0d10 center / cover no-repeat; border: 1px solid var(--line); border-radius: 4px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .fields { display: grid; grid-template-columns: 1fr 96px 150px; gap: 8px; }
+  .fields .url { grid-column: 1 / -1; }
+  .sched { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+  .day { padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); background: transparent; font-size: 12px; color: var(--muted); }
+  .day.on { background: #10324f; border-color: #1f5f92; color: #cfe5fb; }
+  .sched input { padding: 4px 6px; width: 104px; }
+  .actions { display: flex; flex-direction: column; gap: 6px; }
+  .actions button { padding: 6px 10px; font-size: 13px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .link { display: flex; gap: 8px; }
+  .link input { flex: 1; min-width: 0; font: 13px ui-monospace, Menlo, monospace; }
+  .empty { color: var(--muted); text-align: center; padding: 28px; border: 1px dashed var(--line); border-radius: 8px; }
+  .note { color: var(--muted); font-size: 13px; }
+  .cta { margin-top: 32px; color: #b8c0cc; }
+  .cta a { color: #6cc0ff; }
+  @media (max-width: 720px) { .grid, .fields { grid-template-columns: 1fr; } .item { grid-template-columns: 1fr; } .thumb { width: 100%; } .actions { flex-direction: row; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Playlist editor</h1><a href="https://neurixone.com" target="_blank" rel="noopener">Signage Player by NeurixOne</a></header>
+
+  <div class="card grid">
+    <label>Screen name<input id="name" maxlength="60"></label>
+    <label>Screen orientation
+      <select id="rotate"><option value="0">Landscape</option><option value="90">Portrait (rotate right)</option><option value="270">Portrait (rotate left)</option><option value="180">Upside down</option></select>
+    </label>
+    <label>Transition<select id="transition"><option value="fade">Fade</option><option value="cut">Cut</option></select></label>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
+      <b>Playlist</b>
+      <div class="row"><button id="sample">Load sample playlist</button><button class="primary" id="add">Add item</button></div>
+    </div>
+    <div class="items" id="items"></div>
+    <p class="note">Images and web pages show for their duration. Videos play to the end, muted. Media must be at a public https address.</p>
+  </div>
+
+  <div class="card">
+    <b>Screen link</b>
+    <p class="note">Open this link on the screen's browser, smart TV or mini PC. Click once to go full screen. The whole playlist is inside the link, so there is nothing to sign in to.</p>
+    <p class="note" id="skipped" style="color:#ffb4bd"></p>
+    <div class="link"><input id="link" readonly aria-label="Screen link"><button id="copy">Copy</button><button class="primary" id="open">Open player</button></div>
+    <div class="row" style="margin-top: 10px;"><button id="download">Download playlist file</button><label style="flex-direction: row; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px;"><input type="file" id="import" accept="application/json" hidden><button id="importBtn" type="button">Import playlist file</button></label></div>
+  </div>
+
+  <p class="cta">Managing many screens? <a href="https://neurixone.com">Neurix Cast</a> pairs screens with a code, updates them remotely from your phone and schedules content across locations.</p>
+</div>
+
+<script type="module">
+  import { emptyPlaylist, normalize, encode, guessType, fromLocation } from "./playlist.mjs";
+
+  const KEY = "nx-signage-editor";
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const $ = (id) => document.getElementById(id);
+  const base = location.href.replace(/[^/]*([?#].*)?$/, "");
+
+  let playlist;
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEY) || "null");
+    playlist = (await fromLocation()) || { ...emptyPlaylist(), ...(stored || {}) };
+    playlist.items = Array.isArray(playlist.items) ? playlist.items : [];
+  } catch { playlist = emptyPlaylist(); }
+
+  function sample() {
+    return normalize({
+      name: "Hotel lobby", rotate: 0, transition: "fade",
+      items: [
+        { url: base + "samples/welcome.png", duration: 10 },
+        { url: base + "samples/specials.png", duration: 10, from: "11:00", to: "21:00" },
+        { url: base + "samples/info.png", duration: 8 },
+      ],
+    });
+  }
+
+  // The editor keeps unfinished rows; only valid items go into the screen link.
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(playlist)); } catch { /* storage unavailable */ }
+    const clean = normalize(playlist);
+    $("link").value = `${base}player.html#p=${encode(clean)}`;
+    const skipped = playlist.items.length - clean.items.length;
+    $("skipped").textContent = skipped ? `${skipped} item${skipped > 1 ? "s" : ""} without a valid https address ${skipped > 1 ? "are" : "is"} left out of the link.` : "";
+  }
+
+  function field(tag, attrs, onInput) {
+    const el = document.createElement(tag);
+    Object.assign(el, attrs);
+    if (onInput) el.addEventListener(tag === "select" ? "change" : "input", onInput);
+    return el;
+  }
+
+  function render() {
+    $("name").value = playlist.name;
+    $("rotate").value = String(playlist.rotate);
+    $("transition").value = playlist.transition;
+    const list = $("items");
+    list.innerHTML = "";
+    if (!playlist.items.length) {
+      list.innerHTML = '<div class="empty">No items yet. Add an image, video or web page, or load the sample playlist.</div>';
+    }
+    playlist.items.forEach((item, i) => {
+      const row = document.createElement("div");
+      row.className = "item";
+      const thumb = document.createElement("div");
+      thumb.className = "thumb";
+      if (item.type === "image") thumb.style.backgroundImage = `url("${item.url.replace(/"/g, "%22")}")`;
+      else thumb.textContent = item.type;
+
+      const f = document.createElement("div");
+      f.className = "fields";
+      const url = field("input", { value: item.url, placeholder: "https://example.com/image.jpg", className: "url", ariaLabel: "Media address" }, (e) => {
+        item.url = e.target.value.trim();
+        item.type = guessType(item.url);
+        typeSel.value = item.type;
+        save();
+      });
+      const typeSel = field("select", { ariaLabel: "Type" }, (e) => { item.type = e.target.value; save(); render(); });
+      for (const t of ["image", "video", "web"]) typeSel.append(new Option(t === "web" ? "Web page" : t[0].toUpperCase() + t.slice(1), t));
+      typeSel.value = item.type;
+      const dur = field("input", { type: "number", min: 2, max: 3600, value: item.duration, title: "Seconds", ariaLabel: "Duration in seconds" }, (e) => { item.duration = Number(e.target.value); save(); });
+      const fit = field("select", { ariaLabel: "Fit" }, (e) => { item.fit = e.target.value; save(); });
+      fit.append(new Option("Fill screen", "cover"), new Option("Fit whole", "contain"));
+      fit.value = item.fit;
+      f.append(url, typeSel, dur, fit);
+
+      const sched = document.createElement("div");
+      sched.className = "sched";
+      sched.append("Show on");
+      for (let d = 0; d < 7; d++) {
+        const on = !item.days || !item.days.length || item.days.includes(d);
+        const b = field("button", { type: "button", textContent: DAYS[d], className: `day${on ? " on" : ""}` });
+        b.onclick = () => {
+          const days = item.days && item.days.length ? [...item.days] : [0, 1, 2, 3, 4, 5, 6];
+          item.days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort();
+          if (item.days.length === 7) item.days = undefined;
+          save(); render();
+        };
+        sched.append(b);
+      }
+      sched.append("from", field("input", { type: "time", value: item.from || "", ariaLabel: "From" }, (e) => { item.from = e.target.value || undefined; save(); }),
+        "to", field("input", { type: "time", value: item.to || "", ariaLabel: "To" }, (e) => { item.to = e.target.value || undefined; save(); }));
+      f.append(sched);
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const up = field("button", { type: "button", textContent: "Move up", disabled: i === 0 });
+      up.onclick = () => { [playlist.items[i - 1], playlist.items[i]] = [playlist.items[i], playlist.items[i - 1]]; save(); render(); };
+      const down = field("button", { type: "button", textContent: "Move down", disabled: i === playlist.items.length - 1 });
+      down.onclick = () => { [playlist.items[i + 1], playlist.items[i]] = [playlist.items[i], playlist.items[i + 1]]; save(); render(); };
+      const del = field("button", { type: "button", textContent: "Remove", className: "danger" });
+      url.addEventListener("change", () => render());
+      del.onclick = () => { playlist.items.splice(i, 1); save(); render(); };
+      actions.append(up, down, del);
+
+      row.append(thumb, f, actions);
+      list.append(row);
+    });
+    save();
+  }
+
+  $("name").oninput = (e) => { playlist.name = e.target.value; save(); };
+  $("rotate").onchange = (e) => { playlist.rotate = Number(e.target.value); save(); };
+  $("transition").onchange = (e) => { playlist.transition = e.target.value; save(); };
+  $("add").onclick = () => {
+    playlist.items.push({ type: "image", url: "", duration: 10, fit: "cover" });
+    save(); render();
+  };
+  $("sample").onclick = () => { playlist = sample(); render(); };
+  $("copy").onclick = async () => {
+    $("link").select();
+    try { await navigator.clipboard.writeText($("link").value); $("copy").textContent = "Copied"; } catch { document.execCommand("copy"); }
+    setTimeout(() => ($("copy").textContent = "Copy"), 1500);
+  };
+  $("open").onclick = () => window.open($("link").value, "_blank", "noopener");
+  $("download").onclick = () => {
+    const blob = new Blob([JSON.stringify(normalize(playlist), null, 2)], { type: "application/json" });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "playlist.json" });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  $("importBtn").onclick = () => $("import").click();
+  $("import").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try { playlist = normalize(JSON.parse(await file.text())); render(); }
+    catch { alert("That file is not a valid playlist."); }
+  };
+
+  if (!playlist.items.length && !localStorage.getItem(KEY)) playlist = sample();
+  render();
+</script>
+</body>
+</html>

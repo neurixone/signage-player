@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Signage Player | NeurixOne</title>
+<meta name="description" content="Free, open-source digital signage player. Turn any browser, smart TV or mini PC into a screen that plays images, videos and web pages on a schedule.">
+<link rel="icon" href="docs/icon.svg" type="image/svg+xml">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #111; color: #e8ebf0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 56px 24px 72px; }
+  h1 { font-size: 40px; line-height: 1.1; margin: 0 0 12px; }
+  p, li { color: #b8c0cc; }
+  img.hero { width: 100%; border: 1px solid #262b33; margin: 24px 0; }
+  .btns { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0; }
+  .btn { padding: 12px 18px; border-radius: 8px; font-weight: 700; text-decoration: none; border: 1px solid #2a2f37; color: #e8ebf0; background: #222831; }
+  .btn.primary { background: #0088fc; border-color: #0088fc; color: #fff; }
+  a { color: #6cc0ff; }
+  .cta { margin-top: 40px; padding: 24px; background: #171a1f; border: 1px solid #262b33; border-radius: 10px; }
+  .muted { color: #8a93a1; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Free Signage Player</h1>
+  <p>Turn any browser, smart TV or mini PC into a digital signage screen. Build a playlist of images, videos and web pages, schedule each one by day and time, and open one link on the screen. No account, no server, no install.</p>
+  <div class="btns"><a class="btn primary" href="editor.html">Create a playlist</a><a class="btn" href="player.html#p=" id="demo">Watch the demo screen</a></div>
+  <img class="hero" src="docs/hero.png" alt="Signage Player showing a hotel welcome screen">
+  <h2>What it does</h2>
+  <ul>
+    <li>Plays images, muted videos and web pages in a loop, with fade or cut transitions</li>
+    <li>Schedules each item by day of the week and time of day</li>
+    <li>Landscape or portrait screens</li>
+    <li>Fills the screen or fits the whole picture, never stretched</li>
+    <li>Keeps the screen awake and keeps showing images if the internet drops</li>
+  </ul>
+  <div class="cta">
+    <b>Running screens in more than one place?</b>
+    <p>Neurix Cast pairs any screen with a code and lets you update every screen from your phone, with templates, emergency messages and live data. <a href="https://neurixone.com">Visit neurixone.com</a></p>
+  </div>
+  <p class="muted">Open source on <a href="https://github.com/neurixone/signage-player">GitHub</a>. MIT License. Made by NeurixOne.</p>
+</div>
+<script type="module">
+  import { encode, normalize } from "./playlist.mjs";
+  const base = location.href.replace(/[^/]*([?#].*)?$/, "");
+  const demo = normalize({ name: "Demo screen", items: [
+    { url: base + "samples/welcome.png", duration: 8 },
+    { url: base + "samples/specials.png", duration: 8 },
+    { url: base + "samples/info.png", duration: 8 } ] });
+  document.getElementById("demo").href = `player.html#p=${encode(demo)}`;
+</script>
+</body>
+</html>
